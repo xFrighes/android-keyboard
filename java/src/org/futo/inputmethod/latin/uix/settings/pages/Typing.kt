@@ -99,6 +99,7 @@ import org.futo.inputmethod.latin.uix.AndroidTextInput
 import org.futo.inputmethod.latin.uix.BasicThemeProvider
 import org.futo.inputmethod.latin.uix.KeyHintsSetting
 import org.futo.inputmethod.latin.uix.LocalKeyboardScheme
+import org.futo.inputmethod.latin.uix.QuickTypingBarSetting
 import org.futo.inputmethod.latin.uix.SHOW_EMOJI_SUGGESTIONS
 import org.futo.inputmethod.latin.uix.SettingsKey
 import org.futo.inputmethod.latin.uix.getSettingBlocking
@@ -833,6 +834,11 @@ val KeyboardSettingsMenu = UserSettingsMenu(
             icon = {
                 Icon(painterResource(id = R.drawable.more_horizontal), contentDescription = null)
             }
+        ),
+        userSettingToggleDataStore(
+            title = R.string.quick_typing_settings_title,
+            subtitle = R.string.quick_typing_settings_description,
+            setting = QuickTypingBarSetting,
         ),
         userSettingToggleDataStore(
             title = R.string.keyboard_settings_inline_autofill,

@@ -230,6 +230,14 @@ public class LanguageModelFacilitator(
         return lmSuggestions
     }
 
+    internal suspend fun predictDraftWords(draft: String): List<String> = withContext(LanguageModelScope) {
+        val model = languageModel ?: return@withContext emptyList()
+        if (model.locale.language != "en" || !settings.current.mTransformerPredictionEnabled ||
+            transformerDisabled
+        ) return@withContext emptyList()
+        model.predictDraftWords(draft.takeLast(96)).filter(suggestionBlacklist::isWordOk)
+    }
+
     fun processAndMergeSuggestions(
         values: PredictionInputValues,
         suggestedWordsDict: SuggestedWords,

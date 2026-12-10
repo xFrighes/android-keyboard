@@ -63,6 +63,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -128,17 +129,24 @@ import org.futo.inputmethod.latin.uix.actions.BugViewerAction
 import org.futo.inputmethod.latin.uix.actions.BugViewerState
 import org.futo.inputmethod.latin.uix.actions.KeyboardModeAction
 import org.futo.inputmethod.latin.uix.actions.PersistentEmojiState
+import org.futo.inputmethod.latin.uix.actions.PinnedActions
+import org.futo.inputmethod.latin.uix.actions.SystemVoiceInputAction
+import org.futo.inputmethod.latin.uix.actions.VoiceInputAction
+import org.futo.inputmethod.latin.uix.actions.WordStrokeAction
 import org.futo.inputmethod.latin.uix.actions.keyCode
 import org.futo.inputmethod.latin.uix.actions.keyCodeAlt
+import org.futo.inputmethod.latin.uix.actions.toActionList
 import org.futo.inputmethod.latin.uix.resizing.KeyboardResizers
 import org.futo.inputmethod.latin.uix.settings.DataStoreCacheProvider
 import org.futo.inputmethod.latin.uix.settings.pages.ActionBarDisplayedSetting
 import org.futo.inputmethod.latin.uix.settings.pages.InlineAutofillSetting
 import org.futo.inputmethod.latin.uix.settings.useDataStore
+import org.futo.inputmethod.latin.uix.settings.useDataStoreValue
 import org.futo.inputmethod.latin.uix.theme.KeyboardSurfaceShaderBackground
 import org.futo.inputmethod.latin.uix.theme.Typography
 import org.futo.inputmethod.latin.uix.theme.UixThemeAuto
 import org.futo.inputmethod.latin.uix.theme.UixThemeWrapper
+import org.futo.inputmethod.latin.utils.InputTypeUtils
 import org.futo.inputmethod.updates.autoDeferManualUpdateIfNeeded
 import org.futo.inputmethod.updates.deferManualUpdate
 import org.futo.inputmethod.updates.isManualUpdateTimeExpired
@@ -652,7 +660,24 @@ class UixManager(private val latinIME: LatinIME) {
 
     val isMainKeyboardHidden get() = mainKeyboardHidden.value
 
+    private val supportsQuickTyping: Boolean
+        get() {
+            val inputType = editorInfo?.inputType ?: return false
+            return InputTypeUtils.isAutoSpaceFriendlyType(inputType) &&
+                !InputTypeUtils.isUriType(inputType) &&
+                !latinIME.isDeviceLocked && !isInputOverridden.value
+        }
+
+    private val supportsWordStroke: Boolean
+        get() = supportsQuickTyping &&
+            (prevLocale ?: keyboardManagerForAction.getActiveLocales().firstOrNull())?.language == "en"
+
+    internal val quickTypingBarVisible: Boolean
+        get() = currWindowActionWindow.value == null && supportsWordStroke &&
+            latinIME.getSetting(ActionBarDisplayedSetting) && latinIME.getSetting(QuickTypingBarSetting)
+
     private fun onActionActivatedInternal(rawAction: Action, skipOverride: Boolean = false) {
+        if (rawAction == WordStrokeAction && !supportsWordStroke) return
         resizers.hideResizer()
 
         val action = if(skipOverride)
@@ -671,7 +696,7 @@ class UixManager(private val latinIME: LatinIME) {
 
     /// public function to skip action override for voice input
     fun activateInternalVoiceIME() {
-        onActionActivatedInternal(org.futo.inputmethod.latin.uix.actions.VoiceInputAction, skipOverride = true)
+        onActionActivatedInternal(VoiceInputAction, skipOverride = true)
     }
 
     private fun onActionAltActivatedInternal(rawAction: Action) {
@@ -700,8 +725,28 @@ class UixManager(private val latinIME: LatinIME) {
         val view = LocalView.current
 
         val actionBarShown = useDataStore(ActionBarDisplayedSetting)
+        val showQuickTyping = actionBarShown.value && useDataStoreValue(QuickTypingBarSetting) &&
+            supportsWordStroke
+
+        val selectAction: (Action) -> Unit = {
+            keyboardManagerForAction.performHapticAndAudioFeedback(Constants.CODE_TAB, view)
+            onActionActivated(it)
+        }
 
         Column {
+            if (showQuickTyping) {
+                val pinnedActions = useDataStoreValue(PinnedActions)
+                val voiceAction = remember(pinnedActions) {
+                    pinnedActions.toActionList().firstOrNull {
+                        it == VoiceInputAction || it == SystemVoiceInputAction
+                    }
+                }
+                QuickTypingBar(
+                    voiceAction = voiceAction,
+                    onAction = { if (supportsWordStroke) selectAction(it) },
+                )
+            }
+
             // Don't show suggested words when it's not meant to be shown
             val suggestedWordsOrNull = if(shouldShowSuggestionStrip.value) {
                 suggestedWords.value
@@ -718,13 +763,7 @@ class UixManager(private val latinIME: LatinIME) {
                     suggestedWordsOrNull,
                     suggestionStripListener,
                     inlineSuggestions = inlineSuggestions,
-                    onActionActivated = {
-                        keyboardManagerForAction.performHapticAndAudioFeedback(
-                            Constants.CODE_TAB,
-                            view
-                        )
-                        onActionActivated(it)
-                    },
+                    onActionActivated = selectAction,
                     onActionAltActivated = {
                         if (it.altPressImpl != null) {
                             keyboardManagerForAction.performHapticAndAudioFeedback(
@@ -744,7 +783,8 @@ class UixManager(private val latinIME: LatinIME) {
                     },
                     onQuickClipDismiss = { quickClipState.value = null },
                     needToUseExpandableSuggestionUi = needToUseExpandableSuggestionUi,
-                    loading = latinIME.imeManager.isImeLoading()
+                    loading = latinIME.imeManager.isImeLoading(),
+                    quickTypingShortcuts = showQuickTyping,
                 )
             }
         }
@@ -1572,7 +1612,7 @@ class UixManager(private val latinIME: LatinIME) {
         }
     }
 
-    var editorInfo: EditorInfo? = null
+    var editorInfo: EditorInfo? by mutableStateOf(null)
 
 
     // TODO: Move tutorial stuff to a separate class
@@ -1622,6 +1662,9 @@ class UixManager(private val latinIME: LatinIME) {
         }
         inlineStuffHiddenByTyping.value = false
         this.editorInfo = editorInfo
+        if (currWindowAction.value == WordStrokeAction) {
+            closeActionWindow()
+        }
 
         currTutorialMode.value = tutorialMode
         tutorialCompleted.value = false
@@ -1662,7 +1705,7 @@ class UixManager(private val latinIME: LatinIME) {
         }
     }
 
-    private var prevLocale: Locale? = null
+    private var prevLocale: Locale? by mutableStateOf(null)
     fun updateLocale(locale: Locale): Configuration? {
         var result: Configuration? = null
         prevLocale = locale

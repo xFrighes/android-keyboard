@@ -155,6 +155,12 @@ tasks.register('updateLocales', Exec) {
     ]
 }
 
+def wordStrokeAssets = tasks.register('prepareWordStrokeAssets', Sync) {
+    from('dictionaries/en_wordlist.combined.gz')
+    rename { 'word_stroke_en.dictdata' }
+    into(layout.buildDirectory.dir('generated/word-stroke-assets'))
+}
+
 tasks.register('updateBundleResources', Exec) {
     workingDir = file('java/res-bundle')
     commandLine = [
@@ -180,6 +186,7 @@ tasks.register('updateContributors') {
 }
 
 preBuild.dependsOn updateLocales
+preBuild.dependsOn wordStrokeAssets
 
 android {
     namespace 'org.futo.inputmethod.latin'
@@ -336,7 +343,7 @@ android {
             ]
             java.srcDirs = ['common/src', 'java/src']
             manifest.srcFile 'java/AndroidManifest.xml'
-            assets.srcDirs = ['java/assets']
+            assets.srcDirs = ['java/assets', layout.buildDirectory.dir('generated/word-stroke-assets')]
         }
 
         playstore {

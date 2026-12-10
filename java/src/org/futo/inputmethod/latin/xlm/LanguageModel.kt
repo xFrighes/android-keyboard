@@ -350,6 +350,13 @@ class LanguageModel(
         return@withContext getSuggestionsInternal(proximityInfoHandle, context, composeInfo, autocorrectThreshold, bannedWords)
     }
 
+    internal suspend fun predictDraftWords(draft: String): List<String> = withContext(LanguageModelScope) {
+        if (mNativeState == 0L) return@withContext emptyList()
+        val compose = ComposeInfo("", IntArray(0), IntArray(0), 0)
+        // Empty composition selects the next-word decoder, which does not use keyboard coordinates.
+        getSuggestionsInternal(0L, draft, compose, 0f, emptyArray()).map { it.word }
+    }
+
     suspend fun closeInternalLocked() = withContext(LanguageModelScope) {
         if (mNativeState != 0L) {
             closeNative(mNativeState)

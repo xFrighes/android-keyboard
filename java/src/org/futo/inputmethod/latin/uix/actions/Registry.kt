@@ -43,6 +43,7 @@ val AllActionsMap = mapOf(
     "left" to ArrowLeftAction,
     "right" to ArrowRightAction,
     "font_typer" to FontTyperAction,
+    "word_stroke" to WordStrokeAction,
 )
 
 val ActionToId = AllActionsMap.entries.associate { it.value to it.key }

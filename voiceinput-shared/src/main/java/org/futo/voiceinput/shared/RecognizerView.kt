@@ -91,6 +91,7 @@ class RecognizerView(
     private val loadingCircleText = mutableStateOf("")
     private val partialDecodingText = mutableStateOf("")
     private val currentViewState = mutableStateOf(CurrentView.LoadingCircle)
+    val isRecording: Boolean get() = currentViewState.value == CurrentView.InnerRecognize
 
     private val currentDeviceState = mutableStateOf(MicrophoneDeviceState(
         bluetoothAvailable = false,

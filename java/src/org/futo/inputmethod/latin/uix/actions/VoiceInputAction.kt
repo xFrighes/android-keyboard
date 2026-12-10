@@ -4,9 +4,12 @@ import android.content.Intent
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.mutableStateOf
@@ -207,13 +210,28 @@ private class VoiceInputActionWindow(
     }
 
     @Composable
+    override fun WindowTitleBar(rowScope: RowScope) {
+        super.WindowTitleBar(rowScope)
+        val recognizer = recognizerView.value
+        if (recognizer?.isRecording == true) {
+            TextButton(
+                onClick = recognizer::finish,
+                modifier = Modifier.heightIn(min = 48.dp),
+            ) {
+                Text(stringResource(R.string.action_voice_input_finish))
+            }
+        }
+    }
+
+    @Composable
     override fun WindowContents(keyboardShown: Boolean) {
+        val recognizer = recognizerView.value
         Box(modifier = Modifier
             .fillMaxSize()
             .clickable(
-                enabled = true,
-                onClickLabel = null,
-                onClick = { recognizerView.value?.finish() },
+                enabled = recognizer?.isRecording == true,
+                onClickLabel = stringResource(R.string.action_voice_input_finish),
+                onClick = { recognizer?.finish() },
                 role = null,
                 indication = null,
                 interactionSource = remember { MutableInteractionSource() })
@@ -223,7 +241,7 @@ private class VoiceInputActionWindow(
             Box(modifier = Modifier.align(Alignment.Center)) {
                 when {
                     modelException.value != null -> ModelDownloader(modelException.value!!)
-                    recognizerView.value != null -> recognizerView.value!!.Content()
+                    recognizer != null -> recognizer.Content()
                 }
             }
         }

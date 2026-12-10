@@ -25,7 +25,9 @@ import kotlinx.serialization.json.Json
 import org.futo.inputmethod.latin.FoldStateProvider
 import org.futo.inputmethod.latin.LatinIME
 import org.futo.inputmethod.latin.settings.SettingsValues
+import org.futo.inputmethod.latin.uix.ActionBarHeight
 import org.futo.inputmethod.latin.uix.OldStyleActionsBar
+import org.futo.inputmethod.latin.uix.QuickTypingBarHeight
 import org.futo.inputmethod.latin.uix.SettingsKey
 import org.futo.inputmethod.latin.uix.UixManager
 import org.futo.inputmethod.latin.uix.getSetting
@@ -585,14 +587,15 @@ class KeyboardSizingCalculator(val context: Context, val uixManager: UixManager)
     }
 
     fun calculateSuggestionBarHeightDp(): Float {
-        return 40.0f
+        return ActionBarHeight.value
     }
 
-    fun calculateTotalActionBarHeightPx(): Int =
-        when {
-            uixManager.actionsExpanded
-                    && (uixManager.currWindowActionWindow.value == null)
-                    && (context.getSetting(OldStyleActionsBar) == false) -> dp(2 * calculateSuggestionBarHeightDp())
-            else -> dp(calculateSuggestionBarHeightDp())
-        }
+    fun calculateTotalActionBarHeightPx(): Int {
+        val extraActionsRow = uixManager.actionsExpanded &&
+            uixManager.currWindowActionWindow.value == null && !context.getSetting(OldStyleActionsBar)
+        var height = ActionBarHeight
+        if (extraActionsRow) height += ActionBarHeight
+        if (uixManager.quickTypingBarVisible) height += QuickTypingBarHeight
+        return dp(height)
+    }
 }

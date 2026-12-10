@@ -130,6 +130,9 @@ class GeneralIME(val helper: IMEHelper) : IMEInterface, WordLearner, SuggestionS
         suggestedWordsCallback = this
     )
 
+    internal suspend fun predictDraftWords(draft: String): List<String> =
+        languageModelFacilitator.predictDraftWords(draft)
+
     override fun addToHistory(
         word: String,
         wasCapitalized: Boolean,

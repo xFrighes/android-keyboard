@@ -87,6 +87,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.testTag
 import androidx.compose.ui.semantics.testTagsAsResourceId
 import androidx.compose.ui.text.AnnotatedString
@@ -123,6 +124,9 @@ import org.futo.inputmethod.latin.suggestions.SuggestionStripViewListener
 import org.futo.inputmethod.latin.uix.actions.FavoriteActions
 import org.futo.inputmethod.latin.uix.actions.MoreActionsAction
 import org.futo.inputmethod.latin.uix.actions.PinnedActions
+import org.futo.inputmethod.latin.uix.actions.WordStrokeAction
+import org.futo.inputmethod.latin.uix.actions.SystemVoiceInputAction
+import org.futo.inputmethod.latin.uix.actions.VoiceInputAction
 import org.futo.inputmethod.latin.uix.actions.toActionList
 import org.futo.inputmethod.latin.uix.settings.useDataStore
 import org.futo.inputmethod.latin.uix.settings.useDataStoreValue
@@ -167,7 +171,7 @@ import kotlin.math.roundToInt
  * TODO: Will need to make RTL languages work
  */
 
-val ActionBarHeight = 40.dp
+val ActionBarHeight = 48.dp
 
 val ActionBarScrollIndexSetting = SettingsKey(
     intPreferencesKey("action_bar_scroll_index"),
@@ -200,7 +204,7 @@ interface ImportantNotice {
 val suggestionStylePrimary = TextStyle(
     fontFamily = FontFamily.SansSerif,
     fontWeight = FontWeight.Medium,
-    fontSize = 18.sp,
+    fontSize = 20.sp,
     lineHeight = 26.sp,
     letterSpacing = 0.5.sp,
     //textAlign = TextAlign.Center
@@ -209,7 +213,7 @@ val suggestionStylePrimary = TextStyle(
 val suggestionStyleAlternative = TextStyle(
     fontFamily = FontFamily.SansSerif,
     fontWeight = FontWeight.Normal,
-    fontSize = 18.sp,
+    fontSize = 20.sp,
     lineHeight = 26.sp,
     letterSpacing = 0.5.sp,
     //textAlign = TextAlign.Center
@@ -350,6 +354,7 @@ fun RowScope.SuggestionItem(words: SuggestedWords, idx: Int, isPrimary: Boolean,
             .fillMaxHeight()
             .combinedClickable(
                 enabled = word != null,
+                role = Role.Button,
                 onClick = onClick,
                 onLongClick = onLongClick
             )
@@ -407,11 +412,8 @@ data class SuggestionLayout(
     val presentableSuggestions: List<SuggestedWordInfo>
 )
 
-fun SuggestedWords.getInfoOrNull(idx: Int): SuggestedWordInfo? = try {
-    getInfo(idx)
-} catch(e: IndexOutOfBoundsException) {
-    null
-}
+fun SuggestedWords.getInfoOrNull(idx: Int): SuggestedWordInfo? =
+    if (idx in 0 until size()) getInfo(idx) else null
 
 fun makeSuggestionLayout(words: SuggestedWords, blacklist: SuggestionBlacklist?, swipeTailRemovePrimarySuggestion: Boolean): SuggestionLayout {
     val isGestureBatch = words.mInputStyle == SuggestedWords.INPUT_STYLE_UPDATE_BATCH
@@ -711,7 +713,7 @@ fun ExpandActionsButton(isActionsOpen: Boolean, onClick: () -> Unit) {
     IconButton(
         onClick = onClick,
         modifier = Modifier
-            .width(42.dp)
+            .width(48.dp)
             .rotate(
                 if (isActionsOpen) {
                     -90.0f
@@ -781,7 +783,11 @@ fun ImportantNoticeView(
 }
 
 @Composable
-fun RowScope.PinnedActionItems(onSelect: (Action) -> Unit, onLongSelect: (Action) -> Unit) {
+fun RowScope.PinnedActionItems(
+    onSelect: (Action) -> Unit,
+    onLongSelect: (Action) -> Unit,
+    quickTypingShortcuts: Boolean,
+) {
     val actions = if(!LocalInspectionMode.current) {
         useDataStoreValue(PinnedActions)
     } else {
@@ -792,8 +798,11 @@ fun RowScope.PinnedActionItems(onSelect: (Action) -> Unit, onLongSelect: (Action
         actions.toActionList()
     }
 
-    actionItems.forEach {
-        ActionItemSmall(it, onSelect, onLongSelect)
+    actionItems.forEach { action ->
+        if (quickTypingShortcuts &&
+            (action == VoiceInputAction || action == SystemVoiceInputAction || action == WordStrokeAction)
+        ) return@forEach
+        ActionItemSmall(action, onSelect, onLongSelect)
     }
 }
 
@@ -825,6 +834,7 @@ fun ActionBar(
     onQuickClipDismiss: () -> Unit = {},
     needToUseExpandableSuggestionUi: Boolean = false,
     loading: Boolean = false,
+    quickTypingShortcuts: Boolean = false,
 ) {
     val view = LocalView.current
     val context = LocalContext.current
@@ -923,7 +933,7 @@ fun ActionBar(
                         }
 
                         if(inlineSuggestions.isEmpty()) {
-                            PinnedActionItems(onActionActivated, onActionAltActivated)
+                            PinnedActionItems(onActionActivated, onActionAltActivated, quickTypingShortcuts)
                         }
                     }
                 }
